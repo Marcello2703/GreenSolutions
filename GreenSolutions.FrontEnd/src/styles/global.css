@@ -279,3 +279,30 @@
   font-size: 1.5rem;
   font-weight: 700;
 }
+
+.form-grid--order {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+.form-grid--order label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.form-grid--order :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+
+.form-grid--order .order-description {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .form-grid--order {
+    grid-template-columns: 1fr;
+  }
+}

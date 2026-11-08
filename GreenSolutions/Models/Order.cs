@@ -28,7 +28,7 @@ namespace GreenSolutions.Models
         public Order() { }
 
         public Order(int clientId, Client client, int companyId, Company company, int? responsibleUserId, User? responsibleUser,
-            string description, List<OrderItem> items, DateTime? dueDate = null)
+            string description, ShippingType shippingType, List<OrderItem> items, DateTime? dueDate = null)
         {
             CreatedAt = DateTime.UtcNow;
             ClientId = clientId;
@@ -39,9 +39,7 @@ namespace GreenSolutions.Models
             ResponsibleUser = responsibleUser;
             Description = description;
             Status = OrderStatus.Open;
-            ShippingType = string.Equals(client.State?.Trim(), "SP", StringComparison.OrdinalIgnoreCase)
-                ? ShippingType.Driver
-                : ShippingType.PostalService;
+            ShippingType = shippingType;
             DueDate = dueDate;
             Items = items;
         }

@@ -80,7 +80,7 @@ export function BudgetCreatePage() {
 
         if(cancelled) return;
         
-        setReference(referenceResponse.data);
+        setReference(data);
         setOrder(orderResponse);
         setForm({
           ...emptyForm,

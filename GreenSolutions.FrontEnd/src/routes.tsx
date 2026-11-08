@@ -7,6 +7,7 @@ import { CadastrosPage } from "./pages/CadastrosPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import { OrderListPage } from "./pages/OrderListPage";
 import { OrderDetailPage } from "./pages/OrderDetailPage";
+import { OrderCreatePage } from "./pages/OrderCreatePage";
 
 function AppLayout() {
   return (
@@ -19,6 +20,7 @@ function AppLayout() {
           <Route path="/cadastros/:section" element={<CadastrosPage />} />
           <Route path="/produtos" element={<ProductsPage />} />
           <Route path="/pedidos" element={<OrderListPage />} />
+          <Route path="/pedidos/novo" element={<OrderCreatePage />} />
           <Route path="/pedidos/:id" element={<OrderDetailPage />} />
           <Route path="/orcamentos" element={<BudgetListPage />} />
           <Route path="/orcamentos/novo" element={<BudgetCreatePage />} />
