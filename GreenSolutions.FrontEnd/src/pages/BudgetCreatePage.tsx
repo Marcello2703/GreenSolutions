@@ -8,6 +8,9 @@ import type { Product } from "../types/Product";
 import type { Order } from "../types/Order";
 import type { CreateBudgetPayload } from "../types/CreateBudgetPayload";
 import { ordersApi } from "../services/ordersService";
+import { PageHeader } from "../components/layout/PageHeader";
+import { Icon } from "../components/layout/Icon";
+import { currency } from "../utils/format";
 
 type User = {
   id: number;
@@ -204,61 +207,62 @@ export function BudgetCreatePage() {
 
   return (
     <form className="page-stack" onSubmit={submit}>
+      <PageHeader title="Novo orçamento" breadcrumb={{ to: "/orcamentos", label: "Orçamentos" }}
+        description={order ? `Monte o orçamento para o pedido #${order.id}.` : "Selecione os dados principais e monte os itens do orçamento."} />
       <section className="section-card">
-        <div className="page-header">
-          <div>
-            <h1>Novo orçamento</h1>
-            <h2>Olá Usuário,</h2>
-            <p>Selecione os dados principais e monte os itens do orçamento.</p>
-          </div>
-        </div>
-
-        <div className="form-grid">
+        <h2>Dados principais</h2>
+        <div className="form-grid form-grid--columns">
+          <label>Responsável
           <select value={form.userId} onChange={(e) => setForm({ ...form, userId: Number(e.target.value) })}>
             <option value={0}>Selecione o usuario</option>
             {reference?.users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}
           </select>
-
+          </label>
+          <label>Pedido vinculado
           <select value={form.orderId} onChange={(e) => setForm({ ...form, orderId: Number(e.target.value) })}>
             <option value={0}>Selecione o pedido</option>
             {reference?.orders.map((order) => <option key={order.id} value={order.id}>#{order.id} - {order.clientName}</option>)}
           </select>
-
+          </label>
+          <label>Cliente
           <select value={form.clientId} onChange={(e) => setForm({ ...form, clientId: Number(e.target.value) })}>
             <option value={0}>Selecione o cliente</option>
             {reference?.clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
           </select>
-
+          </label>
+          <label>Empresa
           <select value={form.companyId} onChange={(e) => setForm({ ...form, companyId: Number(e.target.value) })}>
             <option value={0}>Selecione a empresa</option>
             {reference?.companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
           </select>
+          </label>
         </div>
       </section>
 
       <section className="section-card">
         <div className="page-header">
           <div>
-            <h2>Itens</h2>
+            <h2>Itens do orçamento</h2>
             <p>Adicione produtos e quantidades.</p>
           </div>
         </div>
 
+        <div className="table-scroll">
         <table className="data-table">
           <thead>
             <tr>
               <th>Produto</th>
               <th>Quantidade</th>
-              <th>Unitario</th>
+              <th>Preço unitário</th>
               <th>Total</th>
-              <th />
+              <th>Ações</th>
             </tr>
           </thead>
           <tbody>
             {form.items.map((item, index) => (
               <tr key={index}>
                 <td>
-                  <select value={item.productId} onChange={(e) => updateItem(index, { productId: Number(e.target.value) })}>
+                  <select aria-label={`Produto do item ${index + 1}`} value={item.productId} onChange={(e) => updateItem(index, { productId: Number(e.target.value) })}>
                     {reference?.products.map((product) => (
                       <option key={product.id} value={product.id}>{product.name}</option>
                     ))}
@@ -266,34 +270,46 @@ export function BudgetCreatePage() {
                 </td>
                 <td>
                   <input
+                    aria-label={`Quantidade do item ${index + 1}`}
                     type="number"
                     min="1"
                     value={item.quantity}
                     onChange={(e) => updateItem(index, { quantity: Number(e.target.value) })}
                   />
                 </td>
-                <td>{itemsPreview[index]?.unitPrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td>
-                <td>{itemsPreview[index]?.totalPrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td>
-                <td><button type="button" onClick={() => removeItem(index)}>Remover</button></td>
+                <td className="numeric">{currency(itemsPreview[index]?.unitPrice ?? 0)}</td>
+                <td className="numeric">{currency(itemsPreview[index]?.totalPrice ?? 0)}</td>
+                <td><button className="button button-text button-danger" type="button" onClick={() => removeItem(index)}><Icon name="remove" /> Remover</button></td>
               </tr>
             ))}
+            {!form.items.length && <tr><td className="table-empty" colSpan={5}>Nenhum item disponível. Adicione um produto para começar.</td></tr>}
           </tbody>
         </table>
-        <div className="actions">
-          <button type="button" onClick={addItem}>Adicionar item</button>
         </div>
+        <footer className="section-footer">
+          <div className="actions"><button type="button" onClick={addItem}><Icon name="add" /> Adicionar item</button></div>
+          <p>{form.items.length} produtos · {form.items.reduce((sum, item) => sum + item.quantity, 0)} unidades</p>
+        </footer>
       </section>
 
       <section className="section-card">
         <h2>Resumo</h2>
-        <p>Total estimado: {total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
-        {error && <p>{error}</p>}
-
+        <div className="summary-content">
+          <dl className="order-summary-grid summary-strip">
+            <div className="order-summary"><dt>Cliente</dt><dd>{selectedClient?.name ?? "Selecione um cliente"}</dd></div>
+            <div className="order-summary"><dt>Pedido</dt><dd>{form.orderId ? `#${form.orderId}` : "Avulso"}</dd></div>
+            <div className="order-summary"><dt>Itens</dt><dd>{form.items.length} produtos</dd></div>
+            <div className="order-summary"><dt>Total estimado</dt><dd>{selectedClient ? currency(total) : "Selecione um cliente"}</dd></div>
+          </dl>
         <div className="actions">
+          <button type="button" disabled={saving} onClick={() => navigate(order ? `/pedidos/${order.id}` : "/orcamentos")}>Cancelar</button>
           <button type="submit" disabled={saving}>
-            {saving ? "Salvando..." : "Criar orcamento"}
+            {saving ? "Salvando..." : "Criar orçamento"}
           </button>
         </div>
+        </div>
+        <p className="field-hint">O valor é calculado conforme o cliente selecionado e confirmado ao salvar.</p>
+        {error && <p className="error" role="alert">{error}</p>}
       </section>
     </form>
   );

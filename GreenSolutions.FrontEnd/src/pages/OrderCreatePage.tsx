@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Icon } from "../components/layout/Icon";
+import { PageHeader } from "../components/layout/PageHeader";
+import { StatusBadge } from "../components/layout/StatusBadge";
 import { http } from "../services/http";
 import type { Client } from "../types/Client";
 import type { Company } from "../types/Company";
@@ -73,7 +76,7 @@ export function OrderCreatePage() {
         setOrderInfoFormData({
           ...emptyFormData,
         });
-      } catch (err) {
+      } catch {
         if (!cancelled) {
           setError(
             "Não foi possível carregar os dados de referência. Por favor, tente novamente.",
@@ -171,7 +174,7 @@ export function OrderCreatePage() {
     try {
       const response = await ordersApi.create(orderInfoFormData);
       navigate(`/pedidos/${response.id}`);
-    } catch (err) {
+    } catch {
       setError("Não foi possível criar o pedido. Por favor, tente novamente.");
     } finally {
       setSaving(false);
@@ -187,25 +190,14 @@ export function OrderCreatePage() {
 
   return (
     <form className="page-stack" onSubmit={submit}>
-      <section className="section-card">
-        <div className="page-header">
-          <div>
-            <h1>Novo pedido</h1>
-            <h2>Olá Usuário,</h2>
-            <p>
-              Registre a solicitação do cliente e os produtos que precisam ser
-              orçados.
-            </p>
-          </div>
-        </div>
+      <PageHeader title="Novo pedido" breadcrumb={{ to: "/pedidos", label: "Pedidos" }}
+        description="Registre a solicitação do cliente e os produtos que precisam ser orçados." />
 
-        <div className="form-grid">
-          <h2>Dados do pedido</h2>
-
+      <section className="section-card" aria-labelledby="order-data-title">
+          <h2 id="order-data-title">Dados do pedido</h2>
           <div className="form-grid form-grid--order">
             <label>
-              {" "}
-              Cliente *
+              <span>Cliente <span className="required-mark">*</span></span>
               <select required value={orderInfoFormData.clientId || ""} onChange={(e) => setOrderInfoFormData({
                     ...orderInfoFormData,
                     clientId: Number(e.target.value),
@@ -216,7 +208,7 @@ export function OrderCreatePage() {
             </label>
 
             <label>
-              Empresa *
+              <span>Empresa <span className="required-mark">*</span></span>
               <select
                 required
                 value={orderInfoFormData.companyId || ""}
@@ -237,7 +229,7 @@ export function OrderCreatePage() {
             </label>
 
             <label>
-              Responsável
+              <span>Responsável <span className="field-optional">(opcional)</span></span>
               <select
                 value={orderInfoFormData.userId}
                 onChange={(e) =>
@@ -257,7 +249,7 @@ export function OrderCreatePage() {
             </label>
 
             <label>
-              Prazo (opcional)
+              <span>Prazo <span className="field-optional">(opcional)</span></span>
               <input
                 type="date"
                 value={orderInfoFormData.dueDate}
@@ -270,7 +262,7 @@ export function OrderCreatePage() {
               />
             </label>
 
-            <label className="order-description">
+            <label>
               Entrega
               <select
                 value={orderInfoFormData.shippingType || 0}
@@ -300,24 +292,24 @@ export function OrderCreatePage() {
               />
             </label>
           </div>
-        </div>
+          <p className="field-hint">Campos com <span className="required-mark">*</span> são obrigatórios.</p>
       </section>
 
-      <section className="section-card">
+      <section className="section-card" aria-labelledby="order-items-title">
         <div className="page-header">
           <div>
-            <h2>Itens solicitados</h2>
-            <p>Adicione produtos e quantidades.</p>
-            <p>Selecionar um produto repetido soma a quantidade na linha existente.</p>
+            <h2 id="order-items-title">Itens solicitados</h2>
+            <p>Selecione os produtos e informe as quantidades desejadas.</p>
           </div>
         </div>
 
-        <table className="data-table">
+        <div className="table-scroll">
+        <table className="data-table order-items-table">
           <thead>
             <tr>
-              <th>Produto</th>
-              <th>Quantidade</th>
-              <th>Ações</th>
+              <th scope="col">Produto</th>
+              <th scope="col">Quantidade solicitada</th>
+              <th scope="col">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -325,6 +317,7 @@ export function OrderCreatePage() {
               <tr key={index}>
                 <td>
                   <select
+                    aria-label={`Produto do item ${index + 1}`}
                     required
                     value={item.productId || ''}
                     onChange={(e) =>
@@ -341,6 +334,7 @@ export function OrderCreatePage() {
                 </td>
                 <td>
                   <input
+                    aria-label={`Quantidade do item ${index + 1}`}
                     required
                     type="number"
                     min="1"
@@ -354,24 +348,38 @@ export function OrderCreatePage() {
                   />
                 </td>
                 <td>
-                  <button type="button" onClick={() => removeItem(index)}>
-                    Remover
+                  <button className="button button-text button-danger" type="button"
+                    aria-label={`Remover item ${index + 1}`} onClick={() => removeItem(index)}>
+                    <Icon name="remove" /> Remover
                   </button>
                 </td>
               </tr>
             ))}
+            {orderInfoFormData.orderItems.length === 0 && (
+              <tr>
+                <td colSpan={3} className="table-empty">
+                  Nenhum item adicionado. Comece selecionando os produtos do pedido.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
-        <div className="actions">
-          <button type="button" onClick={addItem}>
-            Adicionar item
-          </button>
         </div>
+        <div className="section-footer">
+          <div className="actions">
+            <button className="button-outline" type="button" onClick={addItem}>
+              <Icon name="add" /> Adicionar item
+            </button>
+          </div>
+          <p>{productCount} produtos · {unitCount} unidades solicitadas</p>
+        </div>
+        <p className="field-hint">Produtos repetidos têm suas quantidades somadas na mesma linha.</p>
       </section>
 
-      <section className="section-card">
-        <h2>Resumo do pedido</h2>
-        <dl className="order-summary-grid">
+      <section className="section-card" aria-labelledby="order-summary-title">
+        <h2 id="order-summary-title">Resumo do pedido</h2>
+        <div className="summary-content">
+        <dl className="order-summary-grid summary-strip">
             <div className="order-summary">
                 <dt>Cliente</dt>
                 <dd>{selectedClient?.name ?? "Selecione um cliente"}</dd>
@@ -384,7 +392,7 @@ export function OrderCreatePage() {
 
             <div className="order-summary">
                 <dt>Status inicial</dt>
-                <dd>Em aberto</dd>
+                <dd><StatusBadge status={0} /></dd>
             </div>
 
             <div className="order-summary">
@@ -398,14 +406,13 @@ export function OrderCreatePage() {
                 </dd>
             </div>
         </dl>
-
-        <p>Estimativa dos produtos, sem frete. Valores sujeitos ao orçamento.</p>
-        {error && <p role="alert">{error}</p>}
-
         <div className="actions">
-            <button type="button" disabled={saving} onClick={() => navigate("/pedidos")}> Cancelar </button>
+            <button className="button-outline" type="button" disabled={saving} onClick={() => navigate("/pedidos")}> Cancelar </button>
             <button type="submit" disabled={saving}> {saving ? "Salvando..." : "Criar pedido"} </button>
         </div>
+        </div>
+        <p className="field-hint">Estimativa dos produtos, sem frete. Valores sujeitos ao orçamento.</p>
+        {error && <p className="error" role="alert">{error}</p>}
       </section>
     </form>
   );

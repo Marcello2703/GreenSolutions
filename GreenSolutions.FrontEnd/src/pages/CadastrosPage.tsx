@@ -1,6 +1,7 @@
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { ClientsPanel } from "../components/registers/ClientsPanel";
 import { CompaniesPanel } from "../components/registers/CompaniesPanel";
+import { PageHeader } from "../components/layout/PageHeader";
 
 type CadastroSection = "clientes" | "empresas";
 
@@ -18,14 +19,9 @@ export function CadastrosPage() {
 
   return (
     <div className="page-stack">
-      <div className="page-header">
-        <div>
-          <h1>Cadastros</h1>
-          <p>Gerencie clientes e empresas.</p>
-        </div>
-      </div>
+      <PageHeader title="Cadastros" description="Gerencie clientes e empresas." />
 
-      <div className="tab-list" role="tablist" aria-label="Secoes de cadastro">
+      <nav className="tab-list" aria-label="Seções de cadastro">
         {tabs.map((tab) => (
           <NavLink
             key={tab.to}
@@ -37,7 +33,7 @@ export function CadastrosPage() {
             {tab.label}
           </NavLink>
         ))}
-      </div>
+      </nav>
 
       <div className="tab-panel">
         {section === "clientes" && <ClientsPanel />}

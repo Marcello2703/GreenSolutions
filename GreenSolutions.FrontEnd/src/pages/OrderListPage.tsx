@@ -1,149 +1,122 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
-import type { OrderSummary } from "../types/Order";
 import { ordersApi } from "../services/ordersService";
+import type { OrderSummary } from "../types/Order";
 import type { OrderItemResponse } from "../types/OrderItem";
-import { OrderStatus } from "../types/OrderStatus";
+import { OrderStatus, type OrderStatusCode } from "../types/OrderStatus";
+import { PageHeader } from "../components/layout/PageHeader";
+import { Icon } from "../components/layout/Icon";
+import { StatusBadge } from "../components/layout/StatusBadge";
+import { currency, date } from "../utils/format";
 
 function getCoverage(items: OrderItemResponse[]) {
-    const requested = items.reduce((acc, item) => acc + item.requestedQuantity, 0);
-    const budgeted = items.reduce((acc, item) => acc + item.budgetedQuantity, 0);
-    return {
-        requested,
-        budgeted,
-        coverage: requested === 0 ? 0 : Math.round((budgeted / requested) * 100)
-    };
+  const requested = items.reduce((sum, item) => sum + item.requestedQuantity, 0);
+  const budgeted = items.reduce((sum, item) => sum + item.budgetedQuantity, 0);
+  return { requested, budgeted, coverage: requested === 0 ? 0 : Math.round(budgeted / requested * 100) };
 }
 
 export function OrderListPage() {
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [error, setError] = useState("");
-
-  const summaryStatuses = [0, 1, 2] as const;
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
 
   async function loadOrders() {
     setLoading(true);
     setError("");
-    try {
-      const orders = await ordersApi.list();
-      setOrders(orders);
-    } catch (err) {
-      setError("Failed to load orders.");
-    } finally {
-      setLoading(false);
-    }
+    try { setOrders(await ordersApi.list()); }
+    catch { setError("Não foi possível carregar os pedidos."); }
+    finally { setLoading(false); }
   }
 
-  async function handleDelete(id:number) {
-    const confirmed = window.confirm("Deseja realmente excluir esse pedido?");
-    if(!confirmed)
-        return;
-    try{
-      await ordersApi.remove(id);
-      await loadOrders();
-    } catch {
-      setError("Não foi possível excluir o pedido.");
-    }
+  async function handleDelete(id: number) {
+    if (!window.confirm("Deseja realmente excluir esse pedido?")) return;
+    try { await ordersApi.remove(id); await loadOrders(); }
+    catch { setError("Não foi possível excluir o pedido."); }
   }
 
   useEffect(() => {
-    void loadOrders();
+    let cancelled = false;
+    void ordersApi.list().then((data) => {
+      if (!cancelled) setOrders(data);
+    }).catch(() => {
+      if (!cancelled) setError("Não foi possível carregar os pedidos.");
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
   }, []);
 
-  const orderRows = orders.map((order) => ({
-    ...order,
-    coverage: getCoverage(order.orderItems)
-  }));
-
-
-  const statusCards = summaryStatuses.map(status => ({
-  status,
-  label: OrderStatus[status],
-  count: orders.filter(order => order.status === status).length,
-  }));
+  const query = search.trim().toLocaleLowerCase("pt-BR");
+  const rows = orders.filter((order) =>
+    (!status || order.status === Number(status)) &&
+    (`#${order.id} ${order.clientName}`).toLocaleLowerCase("pt-BR").includes(query),
+  );
 
   return (
-    <section className="section-card">
-      <div className="page-header">
-        <div>
-          <h1>Pedidos</h1>
-          <h2>Acompanhe as informações dos seus pedidos</h2>
-        </div>
-
-        <Link className="primary-link" to="/pedidos/novo">
-          Novo pedido
-        </Link>
-      </div>
-
-      {loading && <h2>Carregando...</h2>}
-      {error && <h2>{error}</h2>}
-
-      {!loading && !!orders.length && (
+    <div className="page-stack">
+      <PageHeader title="Pedidos" description="Acompanhe as solicitações dos seus clientes."
+        actions={<Link className="primary-link" to="/pedidos/novo"><Icon name="add" /> Novo pedido</Link>} />
+      {!loading && !error && (
         <div className="order-status-summary">
-            {statusCards.map(card => (
-                <article className="status-card" key={card.status}>
-                    <p>{card.label}</p>
-                    <strong>{card.count}</strong>
-                </article>
-            ))}
+          {([0, 1, 2] as const).map((code) => (
+            <article className="status-card" key={code}>
+              <p>{OrderStatus[code]}</p>
+              <strong>{orders.filter((order) => order.status === code).length}</strong>
+            </article>
+          ))}
         </div>
       )}
-
-      {!loading && !orders.length && (
-        <div className="empty-state">
-          <strong>Nenhum pedido encontrado.</strong>
-          <h2> Crie um pedido pra começar! </h2>
-        </div>
-      )}
-
-      {!!orders.length && (
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Pedido</th>
-              <th>Criado em</th>
-              <th>Prazo</th>
-              <th>Cliente</th>
-              <th>Empresa</th>
-              <th>Status</th>
-              <th>Cobertura</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orderRows.map((order) => (
-              <tr key={order.id}>
-                <td>#{order.id}</td>
-                <td>{new Date(order.createdAt).toLocaleDateString("pt-BR")}</td>
-                <td>{new Date(order.dueDate).toLocaleDateString("pt-BR")}</td>
-                <td>{order.clientName}</td>
-                <td>{order.companyName}</td>
-                <td>{OrderStatus[order.status]}</td>
-                <td>
-                    <progress 
-                        max={100}
-                        value={order.coverage.coverage}
-                        aria-label={`Cobertura do pedido: ${order.id}`}
-                    />
-                    <span>{order.coverage.coverage}%</span>
-                    <small>({order.coverage.budgeted} de {order.coverage.requested}) unidades</small>
-                </td>
-                <td>
-                  {order.totalPrice.toLocaleString("pt-BR", {
-                    style: "currency",
-                    currency: "BRL",
+      <section className="section-card" aria-label="Lista de pedidos">
+        {error && <p className="error" role="alert">{error}</p>}
+        {loading ? <p role="status">Carregando...</p> : (
+          <>
+            <div className="list-toolbar">
+              <input type="search" aria-label="Buscar pedido ou cliente" placeholder="Buscar por pedido ou cliente"
+                value={search} onChange={(e) => setSearch(e.target.value)} />
+              <select aria-label="Filtrar status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="">Todos os status</option>
+                {Object.entries(OrderStatus).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+              </select>
+            </div>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead><tr>
+                  <th scope="col">Pedido</th><th scope="col">Cliente</th><th scope="col">Empresa</th>
+                  <th scope="col">Prazo</th><th scope="col">Cobertura</th><th scope="col">Total do pedido</th>
+                  <th scope="col">Status</th><th scope="col">Ações</th>
+                </tr></thead>
+                <tbody>
+                  {rows.map((order) => {
+                    const coverage = getCoverage(order.orderItems);
+                    return (
+                      <tr key={order.id}>
+                        <td><Link className="table-link" to={`/pedidos/${order.id}`}>#{order.id}</Link><small className="field-hint">{date(order.createdAt)}</small></td>
+                        <td>{order.clientName}</td><td>{order.companyName}</td>
+                        <td className="numeric">{date(order.dueDate)}</td>
+                        <td><div className="coverage">
+                          <progress max={100} value={coverage.coverage} aria-label={`Cobertura do pedido ${order.id}`} />
+                          <strong>{coverage.coverage}%</strong>
+                          <small>{coverage.budgeted} de {coverage.requested} un.</small>
+                        </div></td>
+                        <td className="numeric">{currency(order.totalPrice)}</td>
+                        <td><StatusBadge status={order.status as OrderStatusCode} /></td>
+                        <td><div className="row-actions">
+                          <Link className="table-link" to={`/pedidos/${order.id}`}>Ver detalhes <Icon name="arrow" /></Link>
+                          <button className="button button-danger" type="button" onClick={() => void handleDelete(order.id)}><Icon name="remove" /> Excluir</button>
+                        </div></td>
+                      </tr>
+                    );
                   })}
-                </td>
-                <td className="actions">
-                  <Link className="table-link" to={`/pedidos/${order.id}`}>Ver detalhes</Link>
-                  <button type="button" onClick={() => void handleDelete(order.id)}> Excluir </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+                  {!rows.length && <tr><td colSpan={8} className="table-empty">{error ? "Lista indisponível." : orders.length ? "Nenhum pedido corresponde à busca." : "Nenhum pedido cadastrado. Crie o primeiro pedido para começar."}</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <footer className="section-footer"><p>{rows.length} de {orders.length} pedidos</p></footer>
+          </>
+        )}
+      </section>
+    </div>
   );
 }
