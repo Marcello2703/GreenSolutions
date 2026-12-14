@@ -55,12 +55,13 @@ namespace GreenSolutions.Controllers
                 return NotFound("Cliente não encontrado.");
             }
 
+            client.Responsible = updatedClient.Responsible;
             client.Name = updatedClient.Name;
             client.CNPJ = updatedClient.CNPJ;
-            client.Address = updatedClient.Adress;
+            client.Address = updatedClient.Address;
             client.Phone = updatedClient.Phone;
             client.State = updatedClient.State;
-            //client.Email = updatedClient.Email;
+            client.Email = updatedClient.Email;
 
             _appDbContext.Entry(client).CurrentValues.SetValues(updatedClient);
             await _appDbContext.SaveChangesAsync();

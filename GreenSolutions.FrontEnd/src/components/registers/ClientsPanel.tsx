@@ -3,7 +3,7 @@ import { useCrudSection } from "../../hooks/useCrudSection";
 import { Icon } from "../layout/Icon";
 import type { ClientFormData } from "../../types/Client";
 
-const emptyForm: ClientFormData = { name: "", cnpj: "", address: "", phone: "", state: "SP" };
+const emptyForm: ClientFormData = { name: "", cnpj: "", address: "", phone: "", state: "SP", email: "", responsible: "" };
 
 export function ClientsPanel() {
   const crud = useCrudSection(clientsApi, emptyForm);
@@ -22,8 +22,26 @@ export function ClientsPanel() {
           <label>
             Nome
             <input required
-              value={crud.form.name} placeholder="Nome do cliente"
+              value={crud.form.name} placeholder="Empresa"
               onChange={(e) => crud.setForm({ ...crud.form, name: e.target.value })} />
+          </label>
+          <label>
+            Responsável
+            <input required
+              value={crud.form.responsible} placeholder="Nome do responsável"
+              onChange={(e) => crud.setForm({ ...crud.form, responsible: e.target.value })} />
+          </label>
+          <label>
+            E-mail
+            <input type="email"
+              value={crud.form.email} placeholder="email@exemplo.com"
+              onChange={(e) => crud.setForm({ ...crud.form, email: e.target.value })} />
+          </label>
+          <label>
+            Telefone
+            <input type="tel"
+              value={crud.form.phone} placeholder="(11) 99999-9999"
+              onChange={(e) => crud.setForm({ ...crud.form, phone: e.target.value })} />
           </label>
           <label>
             CNPJ
@@ -36,12 +54,6 @@ export function ClientsPanel() {
             <input
               value={crud.form.address} placeholder="Rua, número e bairro"
               onChange={(e) => crud.setForm({ ...crud.form, address: e.target.value })} />
-          </label>
-          <label>
-            Telefone
-            <input type="tel"
-              value={crud.form.phone} placeholder="(11) 99999-9999"
-              onChange={(e) => crud.setForm({ ...crud.form, phone: e.target.value })} />
           </label>
           <label>
             UF
@@ -66,15 +78,17 @@ export function ClientsPanel() {
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
-                  <tr><th scope="col">Nome</th><th scope="col">CNPJ</th><th scope="col">UF</th><th scope="col">Telefone</th><th scope="col">Ações</th></tr>
+                  <tr><th scope="col">Nome</th><th scope="col">Responsável</th><th scope="col">CNPJ</th><th scope="col">UF</th><th scope="col">Telefone</th><th scope="col">E-mail</th><th scope="col">Ações</th></tr>
                 </thead>
                 <tbody>
                   {crud.items.map((client) => (
                     <tr key={client.id} data-editing={crud.editingId === client.id}>
                       <td>{client.name} {crud.editingId === client.id && <span className="count-badge">Em edição</span>}</td>
+                      <td>{client.responsible}</td>
                       <td>{client.cnpj}</td>
                       <td>{client.state}</td>
                       <td>{client.phone}</td>
+                      <td>{client.email}</td>
                       <td>
                         <div className="row-actions">
                           <button className="button" type="button" onClick={() => crud.startEdit(client)}><Icon name="edit" /> Editar</button>
