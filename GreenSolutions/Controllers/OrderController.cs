@@ -105,6 +105,7 @@ namespace GreenSolutions.Controllers
                 value.ResponsibleUserId,
                 user,
                 value.Description,
+                value.ShippingType,
                 orderItems,
                 value.DueDate);
 

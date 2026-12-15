@@ -37,6 +37,7 @@ export type OrderPayload = {
     clientId: number;
     companyId: number;
     dueDate: string;
+    shippingType: number;
     description: string;
     orderItems: OrderItem[];
 };

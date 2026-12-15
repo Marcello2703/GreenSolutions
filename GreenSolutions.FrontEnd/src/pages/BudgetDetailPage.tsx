@@ -1,111 +1,79 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { budgetsApi } from "../services/budgetsService";
-import {  } from "../services/budgetsService";
-import type { BudgetDetail, BudgetDetailItem } from "../types/Budget";
+import type { BudgetDetail } from "../types/Budget";
+import { PageHeader } from "../components/layout/PageHeader";
+import { Icon } from "../components/layout/Icon";
+import { StatusBadge } from "../components/layout/StatusBadge";
+import { currency, date } from "../utils/format";
 
 export function BudgetDetailPage() {
   const { id } = useParams<{ id: string }>();
-
   const [budget, setBudget] = useState<BudgetDetail | null>(null);
-  //const [budgetItems, setBudgetItems] = useState<BudgetItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-
   useEffect(() => {
-    setLoading(true);
-    setError("");
-
-    async function loadBudget() {
-      try{
-        const budgetDetails  = await budgetsApi.getById(Number(id));
-        setBudget(budgetDetails);
-        console.log(budgetDetails);
-      }catch{
-        setError("Não foi possível carregar os detalhes do orçamento.");
-      } finally{
-        setLoading(false);
-      }
-    }
-
-    void loadBudget();
-  }, []);
+    let cancelled = false;
+    void budgetsApi.getById(Number(id)).then((data) => {
+      if (!cancelled) { setBudget(data); setError(""); }
+    }).catch(() => {
+      if (!cancelled) { setBudget(null); setError("Não foi possível carregar os detalhes do orçamento."); }
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [id]);
 
   return (
     <div className="page-stack">
-      <section className="section-card">
-        <div className="page-header">
-          <div>
-            <h1>Detalhe do orçamento</h1>
-            <p>Visualização individual do orçamento {id ? `#${id}` : ""}.</p>
-          </div>
-        </div>
-
-        {loading && <h2>Carregando...</h2>}
-
-        {error && <p className="error">{error}</p>}
-        
-        {!loading && budget && (
-          <div className="budget-detail">
-            <h2>Orçamento #{budget.id}</h2>
-            <p><strong>Criado em:</strong> {new Date(budget.createdAt).toLocaleString()}</p>
-            <p><strong>Cliente:</strong> {budget.clientName}</p>
-            <p><strong>Empresa:</strong> {budget.companyName}</p>
-            <p><strong>Usuário:</strong> {budget.userName}</p>
-            <p><strong>Total:</strong> R$ {budget.totalPrice.toFixed(2)}</p>
-          </div>
-        )}
-
-        {(!loading && !budget && !error) && (
-          <div className="empty-state">
-            <strong>Orçamento não encontrado.</strong>
-            <p>O orçamento solicitado não existe ou não está disponível.</p>
-          </div>
-        )}
-      </section>
-      <section className="section-card">
-        <div className="page-header">
-          <div>
-            <h2>Itens do orçamento</h2>
-            <p>Lista de produtos, quantidades e preços do orçamento.</p>
-          </div>
-        </div>
-
-        {loading && <h2>Carregando itens...</h2>}
-
-        {error && <p className="error">{error}</p>}
-        
-        {!loading && budget && (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Produto</th>
-                <th>Quantidade</th>
-                <th>Preço Unitário</th>
-                <th>Preço Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {budget.items.map((item: BudgetDetailItem, index) => (
-                <tr key={index}>
-                  <td>{item.productName}</td>
-                  <td>{item.quantity}</td>
-                  <td>R$ {item.unitPrice.toFixed(2)}</td>
-                  <td>R$ {item.totalPrice.toFixed(2)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-        {(!loading && budget && budget.items.length === 0) && (
-          <div className="empty-state">
-            <strong>Nenhum item encontrado.</strong>
-            <p>Este orçamento não possui itens cadastrados.</p>
-          </div>
-        )}
-      </section> 
-    </div>     
+      <PageHeader title={`Orçamento #${id ?? ""}`} breadcrumb={{ to: "/orcamentos", label: "Orçamentos" }}
+        description={budget ? <>{budget.clientName} · {budget.companyName}</> : "Consulte os dados e os itens do orçamento."}
+        actions={<button className="button button-outline" type="button" disabled title="PDF disponível em breve"><Icon name="print" /> Imprimir PDF</button>} />
+      {loading && <section className="section-card"><p role="status">Carregando...</p></section>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {!loading && budget && (
+        <>
+          <section className="section-card">
+            <div className="page-header">
+              <div>
+                <p>Total do orçamento</p>
+                <strong className="summary-total">{currency(budget.totalPrice)}</strong>
+                <p className="field-hint">{budget.items.length} produtos · {budget.items.reduce((sum, item) => sum + item.quantity, 0)} unidades</p>
+              </div>
+              <StatusBadge kind="budget" status={budget.status} />
+            </div>
+          </section>
+          <section className="section-card">
+            <div className="page-header"><div><h2>Itens do orçamento</h2><p>Produtos, quantidades e preços do orçamento.</p></div></div>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead><tr><th scope="col">Produto</th><th scope="col">Quantidade</th><th scope="col">Preço unitário</th><th scope="col">Total</th></tr></thead>
+                <tbody>
+                  {budget.items.map((item, index) => (
+                    <tr key={index}><td>{item.productName}</td><td>{item.quantity}</td>
+                      <td className="numeric">{currency(item.unitPrice)}</td><td className="numeric">{currency(item.totalPrice)}</td></tr>
+                  ))}
+                  {!budget.items.length && <tr><td className="table-empty" colSpan={4}>Este orçamento não possui itens cadastrados.</td></tr>}
+                </tbody>
+                <tfoot><tr><td colSpan={3}>Total</td><td className="numeric">{currency(budget.totalPrice)}</td></tr></tfoot>
+              </table>
+            </div>
+          </section>
+          <section className="section-card">
+            <h2>Dados do orçamento</h2>
+            <dl className="order-summary-grid summary-strip">
+              <div className="order-summary"><dt>Cliente</dt><dd>{budget.clientName}</dd></div>
+              <div className="order-summary"><dt>Empresa</dt><dd>{budget.companyName}</dd></div>
+              <div className="order-summary"><dt>Responsável</dt><dd>{budget.userName}</dd></div>
+              <div className="order-summary"><dt>Criado em</dt><dd>{date(budget.createdAt)}</dd></div>
+            </dl>
+            {budget.orderId > 0 && <p className="field-hint"><Link className="table-link" to={`/pedidos/${budget.orderId}`}>Ver pedido #{budget.orderId} <Icon name="arrow" /></Link></p>}
+          </section>
+        </>
+      )}
+      {!loading && !budget && !error && <div className="empty-state">Orçamento não encontrado.</div>}
+      <Link className="table-link" to="/orcamentos">Voltar para orçamentos</Link>
+    </div>
   );
 }
